@@ -1338,9 +1338,7 @@ def get_waveforms_from_nidaq_recording(
         waveform_type, date=sync.start_time.date()
     )
     # convert times on sync to sample indices on nidaq (accounting for dropped samples)
-    sample_float = _clock_from_timing(nidaq_timing).time_to_sample(
-        start_times_on_sync
-    )
+    sample_float = _clock_from_timing(nidaq_timing).time_to_sample(start_times_on_sync)
     # -1 marks invalid (nan) times: rejected below with out-of-range requests
     nidaq_start_samples = np.where(
         np.isfinite(sample_float), np.around(sample_float), -1
