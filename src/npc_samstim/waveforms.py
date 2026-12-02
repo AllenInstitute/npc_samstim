@@ -1337,9 +1337,13 @@ def get_waveforms_from_nidaq_recording(
     nidaq_channel = get_nidaq_channel_for_stim_onset(
         waveform_type, date=sync.start_time.date()
     )
-    # convert times on sync to times on nidaq
-    nidaq_start_samples = np.around(
-        (start_times_on_sync - nidaq_timing.start_time) * nidaq_timing.sampling_rate
+    # convert times on sync to sample indices on nidaq (accounting for dropped samples)
+    sample_float = _clock_from_timing(nidaq_timing).time_to_sample(
+        start_times_on_sync
+    )
+    # -1 marks invalid (nan) times: rejected below with out-of-range requests
+    nidaq_start_samples = np.where(
+        np.isfinite(sample_float), np.around(sample_float), -1
     ).astype(int)
     nidaq_duration_samples = round(duration_sec * nidaq_timing.sampling_rate)
 
@@ -1347,6 +1351,15 @@ def get_waveforms_from_nidaq_recording(
         start_sample: int,
         start_time: float,
     ) -> SimpleWaveform | None:
+        if (
+            start_sample < 0
+            or start_sample + nidaq_duration_samples > nidaq_data.shape[0]
+        ):
+            # a negative start would wrap around to the end of the array
+            logger.warning(
+                f"Requested range {start_sample} to {start_sample + nidaq_duration_samples} is outside the recording: {nidaq_data.shape=}"
+            )
+            return None
         nidaq_samples = nidaq_data[
             start_sample : start_sample + nidaq_duration_samples,
             nidaq_channel,
